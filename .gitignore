@@ -8,3 +8,14 @@ releases/
 WORK-IN-PROGRESS.md
 
 /local/
+.wrangler/
+IMPLEMENTATION_PLAN.md
+docs/*-spec.md
+docs/promo/copy.md
+docs/screenshots/dpower-stage4/
+docs/screenshots/dtector-stage4/
+tools/*_shots/
+tools/*_qa.py
+tools/*_qc.py
+tools/dv1_shot.py
+tools/promo_*.py

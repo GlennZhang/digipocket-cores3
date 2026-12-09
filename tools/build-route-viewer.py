@@ -5,6 +5,7 @@ ROOT=Path(__file__).resolve().parents[1];WEB=ROOT/'web'
 catalog=json.loads((WEB/'data/catalog.json').read_text());routes=json.loads((WEB/'data/evolution.json').read_text());special=json.loads((WEB/'data/special.json').read_text());profiles=json.loads((WEB/'data/sdrice-profiles.json').read_text());normalize=lambda s:re.sub(r'[ _()-]','',s).lower();profiles={normalize(k):v for k,v in profiles.items()}
 embedded={c['path'] for c in catalog}
 dim_root=ROOT/'sdcard/digipet/dim'
+if not (dim_root/'manifest.json').exists():dim_root=ROOT/'local/full-build/sdcard/digipet/dim'
 dim_manifest=json.loads((dim_root/'manifest.json').read_text()) if (dim_root/'manifest.json').exists() else {}
 pets=[]
 for c in catalog:

@@ -11,7 +11,7 @@ void previewEgg(){int old=galleryIndex;previewValid=false;for(unsigned i=0;i<cat
 void openPlay(PlayMode mode=P_MENU){uiMode=PLAY;playMode=mode;playIndex=playChoice=0;if(mode==P_EGGS)previewEgg();}
 void playError(String text){playParent=playMode==P_CONFIRM?playParent:playMode;playParentIndex=playIndex;playTitle=text;playMode=P_NOTICE;uiMode=PLAY;}
 void confirmPlay(int operation,String title,int item=-1,String target="",int slot=0){playParent=playMode;playParentIndex=playIndex;playMode=P_CONFIRM;playChoice=0;playOperation=operation;playTitle=title;playItem=item;playTarget=target;playSlot=slot;}
-constexpr int REWIND_PRICE=10000;
+constexpr int REWIND_PRICE=10000,CARE_PATCH_PRICE=5000;
 std::vector<String> rewindTargets(){
  const auto& history=evolutionHistory[0];
  if(activeStage=="Digitama"||(!history.count&&history.fusion))return {};
@@ -30,6 +30,7 @@ bool restoreBank(const BankPet&r){if(!r.path[0])return false;int oldBonus=game.e
 String jogressTarget(int slot){if(slot<0||slot>=game.bankLimit||!game.bank[slot].path[0])return "";String other=game.bank[slot].path;for(auto&r:jogressRoutes)if((activePath==r.first&&other==r.second)||(activePath==r.second&&other==r.first))return r.result;return "";}
 bool specialEvolve(String target,bool magic=false){if(game.levelPlus)return false;int old=game.energyBonus;game.energyBonus=std::min(999,old+state.training/5);if(!selectPet(target)){game.energyBonus=old;return false;}evolutionHistory[0].count=0;state.care=state.stageMinutes=state.poop=0;state.training=magic?999:0;evolutionMissing=false;uiAnimate("Evolve","EVOLVE!",HOME,5000);return true;}
 std::vector<int> visibleItems(bool shop){std::vector<int> list;for(int i=0;i<PLAY_ITEM_COUNT;i++)if(shop?playItems[i].price>=0:game.inventory[i]>0)list.push_back(i);return list;}
+std::vector<int> playList(bool shop){auto list=visibleItems(shop);if(shop||rewindItems>0)list.push_back(-1);if(shop||carePatchItems>0)list.push_back(-2);return list;}
 std::vector<int> visibleSpecial(){std::vector<int> list;for(int i=0;i<SPECIAL_ROUTE_COUNT;i++)if(activePath==specialRoutes[i].from)list.push_back(i);return list;}
 std::vector<String> targetsFor(int item){std::vector<String> list;if(item<0)return list;String id=playItems[item].id;for(auto&r:specialRoutes)if(activePath==r.from&&id==r.item)list.push_back(r.to);if(!list.empty())return list;
  if(id=="best_fruit"||id=="normal_fruit"||id=="worst_fruit"){for(auto&r:evoRoutes)if(activePath==r.from){String target=id=="best_fruit"?r.best:id=="normal_fruit"?(strlen(r.middle)?r.middle:r.best):(strlen(r.worst)?r.worst:r.best);if(target.length())list.push_back(target);break;}}
@@ -83,17 +84,17 @@ void renderDungeonPanel(bool expanded=false){
 
 void pressPlay(char key,bool hold){if(key=='C'){if(playMode==P_DUNGEON_RESULT){openPlay(P_DUNGEON);return;}if(playMode==P_EGGS&&pendingStoreSlot>=0){pendingStoreSlot=-1;openPlay(P_BANK);return;}if(playMode==P_CONFIRM||playMode==P_NOTICE){playMode=playParent;playIndex=playParentIndex;}else if(playMode==P_MENU){uiMode=HOME;cursor=-1;}else openPlay();return;}
  int count=playMode==P_DUNGEON?4:playMode==P_DUNGEON_RESULT?(int)dungeonLoot.size()+1:playMode==P_MENU?9:playMode==P_EGGS?EGG_COUNT:playMode==P_BANK||playMode==P_JOGRESS?game.bankLimit:playMode==P_BANK_ACTION?3:playMode==P_TARGETS?playTargets.size():1;
- if(playMode==P_BAG||playMode==P_SHOP)count=visibleItems(playMode==P_SHOP).size()+(playMode==P_SHOP||rewindItems>0);if(playMode==P_SPECIAL)count=visibleSpecial().size();if(key=='A'){if(playMode==P_CONFIRM)playChoice^=1;else playIndex=(playIndex+(hold?10:1))%std::max(1,count);if(playMode==P_EGGS)previewEgg();return;}if(key!='B')return;
+ if(playMode==P_BAG||playMode==P_SHOP)count=playList(playMode==P_SHOP).size();if(playMode==P_SPECIAL)count=visibleSpecial().size();if(key=='A'){if(playMode==P_CONFIRM)playChoice^=1;else playIndex=(playIndex+(hold?10:1))%std::max(1,count);if(playMode==P_EGGS)previewEgg();return;}if(key!='B')return;
  if(playMode==P_DUNGEON_RESULT){if(playIndex<(int)dungeonLoot.size()){playIndex++;playSound("e21");}else openPlay(P_DUNGEON);return;}
  if(playMode==P_NOTICE){playMode=playParent;playIndex=playParentIndex;return;}
  if(playMode==P_MENU){if(playIndex==5){uiMode=COMBAT_STATS;combatPage=0;return;}if(playIndex==8){uiMode=SETTINGS;page=0;return;}PlayMode modes[]={P_BAG,P_SHOP,P_BANK,P_JOGRESS,P_SPECIAL,P_DUNGEON,P_EGGS};openPlay(modes[playIndex>5?playIndex-1:playIndex]);return;}
- if(playMode==P_BAG||playMode==P_SHOP){auto list=visibleItems(playMode==P_SHOP);if(playIndex==(int)list.size()&&(playMode==P_SHOP||rewindItems>0)){
+ if(playMode==P_BAG||playMode==P_SHOP){auto list=playList(playMode==P_SHOP);if(list.empty()){playError("EMPTY");return;}int item=list[playIndex%list.size()];if(item==-1){
    if(playMode==P_SHOP){confirmPlay(10,"Rewind Chip");return;}
    playTargets=rewindTargets();
    if(playTargets.empty()){playError("NO PREVIOUS FORM");return;}
    if(playTargets.size()==1){confirmPlay(9,pathName(playTargets[0]),-1,playTargets[0]);return;}
    playItem=-1;playMode=P_TARGETS;playIndex=0;return;
-  }if(list.empty()){playError("EMPTY");return;}int item=list[playIndex%list.size()];if(playMode==P_SHOP){confirmPlay(1,playItems[item].name,item);return;}if(itemIs(item,"jogres_disk")){openPlay(P_JOGRESS);return;}playTargets=targetsFor(item);if(playTargets.size()>1){playItem=item;playMode=P_TARGETS;playIndex=0;return;}confirmPlay(2,playItems[item].name,item,playTargets.empty()?"":playTargets[0]);return;}
+  }if(item==-2){confirmPlay(playMode==P_SHOP?11:12,"Care Patch",-2);return;}if(playMode==P_SHOP){confirmPlay(1,playItems[item].name,item);return;}if(itemIs(item,"jogres_disk")){openPlay(P_JOGRESS);return;}playTargets=targetsFor(item);if(playTargets.size()>1){playItem=item;playMode=P_TARGETS;playIndex=0;return;}confirmPlay(2,playItems[item].name,item,playTargets.empty()?"":playTargets[0]);return;}
  if(playMode==P_EGGS){confirmPlay(3,"NEW EGG?",-1,eggRoutes[playIndex].egg);return;}
  if(playMode==P_BANK){playSlot=playIndex;playMode=P_BANK_ACTION;playIndex=0;return;}
  if(playMode==P_BANK_ACTION){if(playIndex==0&&game.bank[playSlot].path[0]){playError("SLOT USED");return;}if(playIndex>0&&!game.bank[playSlot].path[0]){playError("EMPTY SLOT");return;}confirmPlay(4+playIndex,playIndex==0?"STORE+EGG?":playIndex==1?"SWAP?":"RELEASE?",-1,"",playSlot);return;}
@@ -123,8 +124,28 @@ void pressPlay(char key,bool hold){if(key=='C'){if(playMode==P_DUNGEON_RESULT){o
   if(rewindItems>=9999){playError("ITEM LIMIT");return;}
   game.bits-=REWIND_PRICE;
   rewindItems++;
+  playSound("e21");
   playMode=playParent;
   playIndex=playParentIndex;
+ }
+ else if(playOperation==11){
+  if(game.bits<CARE_PATCH_PRICE){playError("NEED BITS");return;}
+  if(carePatchItems>=9999){playError("ITEM LIMIT");return;}
+  game.bits-=CARE_PATCH_PRICE;
+  carePatchItems++;
+  playSound("e21");
+  playMode=playParent;
+  playIndex=playParentIndex;
+ }
+ else if(playOperation==12){
+  if(!carePatchItems){playError("NEED ITEM");return;}
+  if(!state.care){playError("NO CARE MISS");return;}
+  state.care=std::max(0,state.care-1);
+  carePatchItems--;
+  playMode=P_BAG;
+  playIndex=0;
+  playItem=-2;
+  uiAnimate("Item","CARE -1",PLAY,2400);
  }
  else if(playOperation==8){game.dungeonFloor=1;game.dungeonHP=10;game.dungeonStatus=0;openPlay(P_DUNGEON);} }
 }
@@ -145,25 +166,25 @@ void renderExtendedPlay(){
   const char* labels[]={"BACKPACK","SHOP","PARTNERS","JOGRESS","SPECIAL EVO","COMBAT STATS","DUNGEON","NEW EGG","SETTINGS"};
   int first=playIndex>=7?1:0;for(int row=0;row<8;row++){int i=first+row,y=37+row*23;if(i==playIndex)canvas.fillRect(12,y-3,232,22,ghost);drawPlayLine(String(i==playIndex?"> ":"  ")+labels[i],16,y);}
  }else if(playMode==P_BAG||playMode==P_SHOP){
-  heading=playMode==P_SHOP?"SHOP":"BACKPACK";auto list=visibleItems(playMode==P_SHOP);
-  if(playMode==P_SHOP||rewindItems>0)list.push_back(-1);
+  heading=playMode==P_SHOP?"SHOP":"BACKPACK";auto list=playList(playMode==P_SHOP);
   if(list.empty())drawPlayLine("EMPTY",16,82);
   else{
    int first=std::max(0,std::min(playIndex-2,(int)list.size()-6));
    for(int row=0;row<6&&first+row<(int)list.size();row++){
     int index=first+row,item=list[index],y=39+row*25;if(index==playIndex)canvas.fillRect(12,y-2,232,25,ghost);
-    if(item<0){
-     canvas.drawRect(18,y+3,18,18,ink);
-     drawPlayLine("Rewind Chip",46,y+4,12);
-     drawPlayLine(String(rewindItems),202,y+4,4);
-     continue;
-    }
-    for(int yy=0;yy<12;yy++)for(int xx=0;xx<12;xx++)if(playItems[item].icon[yy*12+xx])canvas.fillRect(16+xx*2,y+yy*2,2,2,ink);
-    drawPlayLine(playItems[item].name,46,y+4,12);drawPlayLine(String(game.inventory[item]),202,y+4,4);
+    const uint8_t* icon=item>=0?playItems[item].icon:item==-1?REWIND_ICON:CARE_PATCH_ICON;
+    const char* name=item>=0?playItems[item].name:item==-1?"Rewind Chip":"Care Patch";
+    int32_t own=item>=0?game.inventory[item]:item==-1?rewindItems:carePatchItems;
+    for(int yy=0;yy<12;yy++)for(int xx=0;xx<12;xx++)if(icon[yy*12+xx])canvas.fillRect(16+xx*2,y+yy*2,2,2,ink);
+    drawPlayLine(name,46,y+4,12);drawPlayLine(String(own),202,y+4,4);
    }
    int item=list[playIndex%list.size()];canvas.setTextSize(1);
    if(item<0){
-    canvas.drawString(playMode==P_SHOP?String(REWIND_PRICE)+" BITS  OWN "+String(rewindItems):String("RETURNS TO PREVIOUS FORM"),16,195);
+    int32_t price=item==-1?REWIND_PRICE:CARE_PATCH_PRICE;
+    int32_t own=item==-1?rewindItems:carePatchItems;
+    canvas.drawString(playMode==P_SHOP?String(price)+" BITS  OWN "+String(own):String(playIndex+1)+"/"+String(list.size())+"  HOLD A: +10",16,195);
+    String desc=item==-1?(playMode==P_SHOP?"SOURCE: SHOP ONLY":"RETURNS TO PREVIOUS FORM"):(playMode==P_SHOP?"REDUCES CARE MISS BY 1":"CARE MISS -1 (NOW "+String(state.care)+")");
+    canvas.drawString(desc,16,210);
    }else{
    canvas.drawString(playMode==P_SHOP?String(playItems[item].price)+" BITS  OWN "+String(game.inventory[item]):String(playIndex+1)+"/"+String(list.size())+"  HOLD A: +10",16,195);
    String source=lootPoolHas(FINAL_LOOT,item)?"SOURCE: F31 FINAL REWARD":lootPoolHas(FRUIT_LOOT,item)?"RARE: BOSS F20/30 (10%)":lootPoolHas(AID_LOOT,item)?"RARE: BOSS F10/20/30 (20%)":lootPoolHas(MATERIAL_LOOT,item)?"SOURCE: SHOP / BOSS LOOT":lootPoolHas(REGULAR_LOOT,item)?"SOURCE: SHOP / F11-30 DROP":"SOURCE: SHOP ONLY";if(lootPoolHas(MATERIAL_LOOT,item)&&playItems[item].price<0)source="SOURCE: BOSS F10/20/30";canvas.drawString(source,16,210);
