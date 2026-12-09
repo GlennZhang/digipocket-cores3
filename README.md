@@ -118,3 +118,10 @@ On macOS, you can also use `./复制素材到SD卡.command "/path/to/extracted/s
 ## Local development with the full resource set
 
 Edit shared source in the repository root. In the migrated checkout, the original local resources are under the ignored `local/original/` directory. Run `python3 tools/prepare-full.py` to stage the current tracked source and full resources in `local/full-build/`. Regenerate that build directory after editing the shared source.
+
+## Disclaimer & Asset Attribution
+
+- **Non-commercial fan project**: DigiPocket is an unofficial, non-commercial fan project created solely for personal study, hardware tinkering, and nostalgic preservation. It is not affiliated with, endorsed by, or sponsored by Bandai Co., Ltd. or any official rights holders. Commercial distribution or sale (including selling pre-flashed devices or bundled resource packs) is prohibited.
+- **Third-party assets & references**: All Digimon characters, names, lore, classic LCD sprites, and audio references remain the intellectual property of Bandai Co., Ltd. and their respective copyright holders. Main v-pet mechanics reference classic LCD pets and D-Sprite; the four ported digivice modes reference community GameMaker ports (`dtector_v2`) and original hardware behavior; optional DIM color sprites are converted from publicly indexed official templates, Aderek sprite sheets, and community contributions via `dim.digitallink.games` (individual credits and source links are preserved in [the evolution chart](web/进化路线图.html)).
+- **License scope & takedown**: The [GNU GPL-3.0 license](LICENSE) applies strictly to the original firmware, web UI, and tooling source code created for this project, and does not grant rights to third-party or official IP assets. If any rights holder or creator wishes an asset or reference removed or updated, please open an issue and it will be addressed promptly.
+- **No warranty**: This software is provided "as is", without warranty of any kind. Always back up your CoreS3 NVS data and microSD card before flashing firmware or updating resources.
