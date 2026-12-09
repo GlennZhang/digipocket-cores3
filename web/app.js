@@ -25,8 +25,61 @@ let audio,lastInput=Date.now(),lastMinute=Date.now(),sleepingScreen=false;
 function beep(){if(!model.settings.sound)return;try{audio ||=new (window.AudioContext||window.webkitAudioContext)();let o=audio.createOscillator(),g=audio.createGain();o.type='square';o.frequency.value=1150;g.gain.value=[0,.015,.03,.05][model.settings.sound];o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.035);}catch{}}
 const playButton=document.querySelector('#open-play'),chartLink=document.querySelector('#evolution-chart');
 let inputQueue=Promise.resolve();function press(k,hold=false){inputQueue=inputQueue.then(async()=>{lastInput=Date.now();if(sleepingScreen){sleepingScreen=false;model.screenOff=false;model.powerSleeping=false;lastMinute=Date.now();paint();return;}beep();await model.press(k,hold);localStorage.setItem('digipocket-settings-v2',JSON.stringify(model.settings));paint();});return inputQueue;}
-for(const k of ['a','b','c']){let button=document.querySelector('#key-'+k),timer,held=false;button.onpointerdown=e=>{e.preventDefault();held=false;timer=setTimeout(()=>{held=true;press(k.toUpperCase(),true);},550);};button.onpointerup=e=>{clearTimeout(timer);if(!held)press(k.toUpperCase());};button.onpointercancel=()=>clearTimeout(timer);button.onpointerleave=()=>clearTimeout(timer);button.onclick=e=>{if(e.detail===0)press(k.toUpperCase());};}
-document.addEventListener('keydown',e=>{if(e.target.closest('summary,a,#open-play'))return;let k={a:'A',b:'B',c:'C',ArrowLeft:'A',Enter:'B',Escape:'C'}[e.key.toLowerCase()]||{ArrowLeft:'A',Enter:'B',Escape:'C'}[e.key];if(k){e.preventDefault();press(k,e.repeat);}});
+const LONG_PRESS_MS=550,keyMap={a:'A',b:'B',c:'C',arrowleft:'A',enter:'B',escape:'C'};
+function createHoldPress(k){
+ let timer=null,active=false,held=false;
+ const cancel=()=>{clearTimeout(timer);timer=null;active=false;held=false;};
+ return{
+  start(){cancel();active=true;timer=setTimeout(()=>{timer=null;if(!active)return;held=true;active=false;press(k,true);},LONG_PRESS_MS);},
+  end(){const shouldTap=active&&!held;cancel();if(shouldTap)press(k);},
+  cancel
+ };
+}
+const cancelAllHolds=[];
+for(const k of ['a','b','c']){
+ const button=document.querySelector('#key-'+k),hold=createHoldPress(k.toUpperCase());
+ let activePointerId=null;
+ cancelAllHolds.push(()=>{activePointerId=null;hold.cancel();});
+ button.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='mouse'&&e.button!==0)return;
+  e.preventDefault();
+  activePointerId=e.pointerId;
+  try{button.setPointerCapture(e.pointerId);}catch{}
+  hold.start();
+ });
+ button.addEventListener('pointerup',e=>{if(e.pointerId!==activePointerId)return;activePointerId=null;hold.end();});
+ button.addEventListener('pointercancel',e=>{if(e.pointerId!==activePointerId)return;activePointerId=null;hold.cancel();});
+}
+const keyHolds=new Map();
+function resolveKeyboardKey(e){
+ if(e.metaKey||e.ctrlKey||e.altKey)return null;
+ const el=e.target&&typeof e.target.closest==='function'?e.target:null;
+ if(el&&el.closest('summary,a,#open-play'))return null;
+ const btn=el&&el.closest('#key-a,#key-b,#key-c');
+ if(btn&&(e.key==='Enter'||e.key===' '))return btn.id.slice(4).toUpperCase();
+ return keyMap[e.key.toLowerCase()]||null;
+}
+document.addEventListener('keydown',e=>{
+ const k=resolveKeyboardKey(e);
+ if(!k)return;
+ e.preventDefault();
+ const id=e.code||e.key.toLowerCase();
+ if(e.repeat||keyHolds.has(id))return;
+ const hold=createHoldPress(k);
+ keyHolds.set(id,hold);
+ hold.start();
+});
+document.addEventListener('keyup',e=>{
+ const id=e.code||e.key.toLowerCase(),hold=keyHolds.get(id);
+ if(!hold)return;
+ keyHolds.delete(id);
+ hold.end();
+});
+window.addEventListener('blur',()=>{
+ for(const cancel of cancelAllHolds)cancel();
+ for(const hold of keyHolds.values())hold.cancel();
+ keyHolds.clear();
+});
 playButton.onclick=()=>press('A',true);
 function paint(){model.settle();saveGame();let timeout=[0,30000,60000,300000][model.settings.timeout];sleepingScreen=model.screenOff||model.powerSleeping||!!(timeout&&!(['battle','battleIntro'].includes(model.pendingEffect?.type)||model.screen==='battleTiming')&&Date.now()-lastInput>timeout);playButton.disabled=sleepingScreen||model.busy||model.screen!=='home';
 chartLink.hash=new URLSearchParams({pet:model.path}).toString();
